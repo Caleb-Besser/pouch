@@ -14,11 +14,13 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Finance Tracker",
-  description: "Personal finance dashboard for budgets, accounts, bills, savings, and transaction tracking.",
+  title: "Pouch",
+  description: "Pouch is a personal finance dashboard for budgets, accounts, bills, savings, and transaction tracking.",
+  applicationName: "Pouch",
   icons: {
-    icon: "/finance_logo.png",
-    shortcut: "/finance_logo.png",
+    icon: "/pouch-icon.png",
+    shortcut: "/pouch-icon.png",
+    apple: "/pouch-icon.png",
   },
 };
 

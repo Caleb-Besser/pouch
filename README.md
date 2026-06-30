@@ -1,4 +1,4 @@
-# Personal Expense Tracker
+# Pouch
 
 A personal budgeting app built with Next.js App Router, TypeScript, Tailwind CSS, shadcn-style components, Prisma, and a PostgreSQL-compatible schema. The MVP is designed for a single user, prioritizes monthly category budgets, and deploys cleanly to Vercel.
 
@@ -165,7 +165,7 @@ npm install
 Copy `.env.example` to `.env` and set a valid Postgres connection string:
 
 ```bash
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/expense_tracker?schema=public"
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/pouch?schema=public"
 ```
 
 ### 3. Push the Prisma schema
