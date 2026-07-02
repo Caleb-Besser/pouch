@@ -1,6 +1,8 @@
 import { addMonths, format, isValid, parse, startOfMonth } from "date-fns";
 import { WARNING_THRESHOLD } from "./constants";
 
+const FINANCE_TIME_ZONE = "America/Los_Angeles";
+
 export function formatCurrency(cents: number) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -42,13 +44,41 @@ export function toDateInputValue(date: Date) {
 }
 
 export function getMonthBounds(month: Date) {
-  const monthStart = startOfMonth(month);
-  const monthEnd = addMonths(monthStart, 1);
+  const monthKey = getMonthKey(month);
+  const [year, monthNumber] = monthKey.split("-").map(Number);
+  const monthStart = zonedDateTimeToUtc(year, monthNumber, 1);
+  const nextMonth = monthNumber === 12
+    ? { year: year + 1, month: 1 }
+    : { year, month: monthNumber + 1 };
+  const monthEnd = zonedDateTimeToUtc(nextMonth.year, nextMonth.month, 1);
 
   return {
     monthStart,
     monthEnd,
   };
+}
+
+function zonedDateTimeToUtc(year: number, month: number, day: number) {
+  const utcGuess = Date.UTC(year, month - 1, day);
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: FINANCE_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  const parts = Object.fromEntries(
+    formatter
+      .formatToParts(new Date(utcGuess))
+      .filter((part) => part.type !== "literal")
+      .map((part) => [part.type, Number(part.value)])
+  );
+  const representedAsUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  const offset = representedAsUtc - utcGuess;
+  return new Date(utcGuess - offset);
 }
 
 export function getBudgetPacing(month: Date, today = new Date()) {
