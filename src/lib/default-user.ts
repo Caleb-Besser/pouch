@@ -10,7 +10,10 @@ import {
 
 declare global {
   var budgetWorkspacePromise: Promise<Awaited<ReturnType<typeof ensureDefaultUser>>> | undefined;
+  var budgetWorkspaceVersion: string | undefined;
 }
+
+const BUDGET_WORKSPACE_VERSION = "2026-07-bills-and-one-time-expenses";
 
 export async function ensureDefaultUser() {
   return prisma.user.upsert({
@@ -71,19 +74,40 @@ export async function ensureBaseCategories(userId: string) {
 }
 
 export async function ensureBudgetWorkspace() {
-  if (global.budgetWorkspacePromise) return global.budgetWorkspacePromise;
+  if (global.budgetWorkspacePromise && global.budgetWorkspaceVersion === BUDGET_WORKSPACE_VERSION) {
+    return global.budgetWorkspacePromise;
+  }
 
   global.budgetWorkspacePromise = ensureBudgetWorkspaceUncached().catch((error) => {
     global.budgetWorkspacePromise = undefined;
+    global.budgetWorkspaceVersion = undefined;
     throw error;
   });
+  global.budgetWorkspaceVersion = BUDGET_WORKSPACE_VERSION;
 
   return global.budgetWorkspacePromise;
 }
 
 async function ensureBudgetWorkspaceUncached() {
   const user = await ensureDefaultUser();
+  await prisma.sinkingFund.updateMany({
+    where: { userId: user.id, name: "Car Upkeep" },
+    data: { isActive: false },
+  });
   await ensureBaseCategories(user.id);
+  await mergeLegacyCategory(user.id, "One-Time Expenses", ["Car Upkeep"]);
+  await mergeLegacyCategory(user.id, "Bills", ["Subscriptions", "Required Bills"]);
+  const removedCategories = await prisma.category.findMany({
+    where: { userId: user.id, name: { in: ["Cash & Miscellaneous"] } },
+    select: { id: true },
+  });
+  if (removedCategories.length) {
+    const removedIds = removedCategories.map(({ id }) => id);
+    await prisma.$transaction([
+      prisma.category.updateMany({ where: { id: { in: removedIds } }, data: { isArchived: true } }),
+      prisma.transactionRule.updateMany({ where: { categoryId: { in: removedIds } }, data: { isActive: false } }),
+    ]);
+  }
   await prisma.$transaction(
     DEFAULT_SINKING_FUNDS.map((fund) =>
       prisma.sinkingFund.upsert({
@@ -100,4 +124,23 @@ async function ensureBudgetWorkspaceUncached() {
     )
   );
   return user;
+}
+
+async function mergeLegacyCategory(userId: string, targetName: string, legacyNames: string[]) {
+  const target = await prisma.category.findUnique({ where: { userId_name: { userId, name: targetName } } });
+  if (!target) return;
+  const legacy = await prisma.category.findMany({
+    where: { userId, name: { in: legacyNames }, id: { not: target.id } },
+    select: { id: true },
+  });
+  if (!legacy.length) return;
+  const legacyIds = legacy.map(({ id }) => id);
+  await prisma.$transaction([
+    prisma.transaction.updateMany({ where: { categoryId: { in: legacyIds } }, data: { categoryId: target.id } }),
+    prisma.transactionRule.updateMany({ where: { categoryId: { in: legacyIds } }, data: { categoryId: target.id } }),
+    prisma.recurringExpense.updateMany({ where: { categoryId: { in: legacyIds } }, data: { categoryId: target.id } }),
+    prisma.expense.updateMany({ where: { categoryId: { in: legacyIds } }, data: { categoryId: target.id } }),
+    prisma.merchantRule.updateMany({ where: { categoryId: { in: legacyIds } }, data: { categoryId: target.id } }),
+    prisma.category.updateMany({ where: { id: { in: legacyIds } }, data: { isArchived: true } }),
+  ]);
 }

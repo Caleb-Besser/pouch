@@ -16,7 +16,7 @@ const RULES = [
   { matchText: "INTERNET TRANSFER", category: null, kind: "TRANSFER", priority: 180 },
   { matchText: "CASH APP CALEB BESSER", category: null, kind: "TRANSFER", priority: 180 },
   { matchText: "ED WITTMEIER FOR PAYROLL", category: null, kind: "INCOME", priority: 200 },
-  { matchText: "ACI WESTLAKE PAYMENT", category: "Required Bills", kind: "EXPENSE", priority: 180 },
+  { matchText: "ACI WESTLAKE PAYMENT", category: "Bills", kind: "EXPENSE", priority: 180 },
   { matchText: "OREGROWN", category: "Cannabis", kind: "EXPENSE", priority: 150 },
   { matchText: "LOST IN CHICO", category: "Cannabis", kind: "EXPENSE", priority: 150 },
   { matchText: "SMOKERS CHOICE", category: "Cannabis", kind: "EXPENSE", priority: 150 },
@@ -55,10 +55,8 @@ const RULES = [
   { matchText: "BURLINGTON", category: "Shopping", kind: "EXPENSE", priority: 100 },
   { matchText: "DOLLAR TREE", category: "Shopping", kind: "EXPENSE", priority: 100 },
   { matchText: "NAME CHEAP", category: "Shopping", kind: "EXPENSE", priority: 100 },
-  { matchText: "PAI ATM", category: "Cash & Miscellaneous", kind: "EXPENSE", priority: 120 },
-  { matchText: "WELLS FARGO BANK", category: "Cash & Miscellaneous", kind: "EXPENSE", priority: 120 },
-  { matchText: "CHICO TOP IMPORTS", category: "Car Upkeep", kind: "EXPENSE", priority: 160 },
-  { matchText: "WITTMEIER CHEVROLET", category: "Car Upkeep", kind: "EXPENSE", priority: 160 },
+  { matchText: "CHICO TOP IMPORTS", category: "One-Time Expenses", kind: "EXPENSE", priority: 160 },
+  { matchText: "WITTMEIER CHEVROLET", category: "One-Time Expenses", kind: "EXPENSE", priority: 160 },
 ] as const;
 
 function nextMonthlyDate(day: number, now = new Date()) {
@@ -173,7 +171,7 @@ export async function rebuildPersonalFinanceSetup() {
     }
 
     await tx.recurringExpense.deleteMany({ where: { userId: user.id } });
-    const requiredCategoryId = categoryIdByName.get("Required Bills") ?? null;
+    const requiredCategoryId = categoryIdByName.get("Bills") ?? null;
     await tx.recurringExpense.createMany({ data: [
       { userId: user.id, categoryId: requiredCategoryId, name: "Rent", amountCents: 35000, startDate: nextMonthlyDate(9), nextDueDate: nextMonthlyDate(9), dayOfMonth: 9, transactionKind: "EXPENSE", isRequired: true, merchantMatch: "ZELLE PAYMENT FROM CALEB TO NICOLE FANNING", paymentGroupKey: MOM_PAYMENT_GROUP },
       { userId: user.id, categoryId: requiredCategoryId, name: "Gym", amountCents: 6000, startDate: nextMonthlyDate(9), nextDueDate: nextMonthlyDate(9), dayOfMonth: 9, transactionKind: "EXPENSE", isRequired: true, merchantMatch: "ZELLE PAYMENT FROM CALEB TO NICOLE FANNING", paymentGroupKey: MOM_PAYMENT_GROUP },

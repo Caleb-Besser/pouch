@@ -131,7 +131,7 @@ export async function getFinanceDashboard(monthInput?: string) {
     .at(-1);
   const paycheckStart = latestActualPaycheck ?? inferredSchedule?.previous ?? monthStart;
   const paycheckEnd = nextPaycheck ?? monthEnd;
-  const categoryBudgets = REGULAR_MONTHLY_BUDGETS.filter((plan) => plan.name !== "Subscriptions").map((plan) => {
+  const categoryBudgets = REGULAR_MONTHLY_BUDGETS.map((plan) => {
     const category = categoryForPlan(categories, plan);
     const spent = spentForCategory(category?.id, expenseTransactions, refundTransactions);
     const paycheckTarget = PAYCHECK_TARGETS.find((target) => target.name === plan.name || ("aliases" in target && (target.aliases as readonly string[]).includes(plan.name)));
@@ -150,8 +150,35 @@ export async function getFinanceDashboard(monthInput?: string) {
     const categoryTransactions = category ? posted
       .filter((transaction) => transaction.categoryId === category.id && (transaction.transactionKind === "EXPENSE" || transaction.transactionKind === "REFUND"))
       .map(transactionRow) : [];
-    return { id: category?.id ?? plan.name, name: plan.name, icon: category?.icon ?? null, color: category?.color ?? null, spentCents: spent, budgetCents: plan.budgetCents, leftCents: plan.budgetCents - spent, percent: Math.round(ratio * 100), paycheckSpentCents, paycheckBudgetCents, paycheckBaseBudgetCents, paycheckCarryoverCents, paycheckLeftCents: paycheckBudgetCents - paycheckSpentCents, paycheckPercent: Math.round(paycheckRatio * 100), status, transactions: categoryTransactions, isUncategorized: false };
+    return { id: category?.id ?? plan.name, name: plan.name, icon: category?.icon ?? null, color: category?.color ?? null, spentCents: spent, budgetCents: plan.budgetCents, leftCents: plan.budgetCents - spent, percent: Math.round(ratio * 100), paycheckSpentCents, paycheckBudgetCents, paycheckBaseBudgetCents, paycheckCarryoverCents, paycheckLeftCents: paycheckBudgetCents - paycheckSpentCents, paycheckPercent: Math.round(paycheckRatio * 100), status, transactions: categoryTransactions, isUncategorized: false, isOneTime: false };
   });
+  const oneTimeCategory = categories.find((category) => category.name === "One-Time Expenses");
+  const oneTimeTransactions = oneTimeCategory
+    ? posted
+        .filter((transaction) => transaction.categoryId === oneTimeCategory.id && (transaction.transactionKind === "EXPENSE" || transaction.transactionKind === "REFUND"))
+        .map(transactionRow)
+    : [];
+  const oneTimeSpentCents = oneTimeTransactions.reduce((sum, transaction) => sum + Math.abs(Math.min(transaction.amountCents, 0)), 0);
+  const oneTimeExpenseCategory = {
+    id: oneTimeCategory?.id ?? "one-time-expenses",
+    name: "One-Time Expenses",
+    icon: oneTimeCategory?.icon ?? "WalletCards",
+    color: oneTimeCategory?.color ?? "#fb7185",
+    spentCents: oneTimeSpentCents,
+    budgetCents: 0,
+    leftCents: 0,
+    percent: 0,
+    paycheckSpentCents: 0,
+    paycheckBudgetCents: 0,
+    paycheckBaseBudgetCents: 0,
+    paycheckCarryoverCents: 0,
+    paycheckLeftCents: 0,
+    paycheckPercent: 0,
+    status: "As needed",
+    transactions: oneTimeTransactions,
+    isUncategorized: false,
+    isOneTime: true,
+  };
   const uncategorizedTransactions = posted
     .filter((transaction) =>
       (transaction.transactionKind === "EXPENSE" || transaction.transactionKind === "UNCATEGORIZED" || transaction.transactionKind === "REFUND") &&
@@ -177,8 +204,9 @@ export async function getFinanceDashboard(monthInput?: string) {
     status: uncategorizedSpentCents > 0 ? "Needs review" : "On track",
     transactions: uncategorizedTransactions,
     isUncategorized: true,
+    isOneTime: false,
   };
-  const categoryRows = [...categoryBudgets, uncategorizedCategory];
+  const categoryRows = [...categoryBudgets, oneTimeExpenseCategory, uncategorizedCategory];
   const paycheckCategories = PAYCHECK_TARGETS.map((target) => {
     if (target.name === "Savings") {
       const spentCents = Math.min(target.targetCents, savingsAddedCents);
@@ -223,7 +251,7 @@ export async function getFinanceDashboard(monthInput?: string) {
       interval: item.interval,
       dueDay: item.dayOfMonth,
       nextDueDate: item.nextDueDate,
-      paymentType: item.category?.name === "Subscriptions" ? "Recurring expense" : item.category?.name ?? (item.transactionKind === "SAVINGS_TRANSFER" ? "Planned savings" : "Recurring expense"),
+      paymentType: item.category?.name === "Bills" ? "Bill / recurring" : item.category?.name ?? (item.transactionKind === "SAVINGS_TRANSFER" ? "Planned savings" : "Recurring expense"),
       paid: item.paymentGroupKey === "MOM_HOUSEHOLD" ? momPaid : item.merchantMatch?.includes("WESTLAKE") ? westlakePaid : hasMatchingPayment({ name: item.name, amountCents: item.amountCents, merchantMatch: item.merchantMatch, transactionKind: item.transactionKind }),
     }))
     .sort((a, b) => (a.dueDay ?? 99) - (b.dueDay ?? 99) || a.name.localeCompare(b.name));
@@ -260,7 +288,7 @@ export async function getFinanceDashboard(monthInput?: string) {
     sinkingFunds: sinkingFundBreakdown, accounts,
     moneyMovement: includedTransactions.filter((transaction) => movementKinds.has(transaction.transactionKind)).slice(0, 8),
     recent: includedTransactions.slice(0, 12), review: includedTransactions.filter((transaction) => transaction.reviewStatus === "NEEDS_REVIEW").slice(0, 12),
-    categoryOptions: categories.map(({ id, name }) => ({ id, name, isRecurring: name === "Subscriptions" })),
+    categoryOptions: categories.map(({ id, name }) => ({ id, name, isRecurring: name === "Bills" })),
     netPositionCents: cashAvailableCents + savingsBalanceCents - creditCardOwedCents,
     sweepCompleted: savingsAddedCents > 0,
   };

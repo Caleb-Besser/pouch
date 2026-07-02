@@ -55,7 +55,20 @@ export function classifyTransaction(input: {
       normalized,
       merchantName: "Mom household payment",
       kind: "EXPENSE" as const,
-      categoryId: input.categoryIdByName.get("Required Bills") ?? null,
+      categoryId: input.categoryIdByName.get("Bills") ?? null,
+      reviewStatus: "AUTO_CATEGORIZED" as const,
+    };
+  }
+  if (
+    input.amountCents > 0 &&
+    input.accountType === "CREDIT_CARD" &&
+    /STATEMENT CREDIT|STMT CR(D|DT)|CASH ?BACK|REWARD|BONUS MONEY/.test(normalized)
+  ) {
+    return {
+      normalized,
+      merchantName: "Credit card reward",
+      kind: "REIMBURSEMENT" as const,
+      categoryId: null,
       reviewStatus: "AUTO_CATEGORIZED" as const,
     };
   }
@@ -81,7 +94,7 @@ export function classifyTransaction(input: {
       normalized,
       merchantName: normalized,
       kind: "EXPENSE" as const,
-      categoryId: input.categoryIdByName.get("Subscriptions") ?? null,
+      categoryId: input.categoryIdByName.get("Bills") ?? null,
       reviewStatus: "NEEDS_REVIEW" as const,
     };
   }

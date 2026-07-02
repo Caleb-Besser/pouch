@@ -24,10 +24,8 @@ export const DEFAULT_USER_CATEGORIES = [
   { name: "Gas", icon: "Fuel", color: "#38bdf8", monthlyBudgetCents: 18000, sortOrder: 4 },
   { name: "Groceries", icon: "WalletCards", color: "#34d399", monthlyBudgetCents: 7500, sortOrder: 5 },
   { name: "Shopping", icon: "Shirt", color: "#60a5fa", monthlyBudgetCents: 7500, sortOrder: 6 },
-  { name: "Cash & Miscellaneous", icon: "WalletCards", color: "#a3a3a3", monthlyBudgetCents: 5000, sortOrder: 7 },
-  { name: "Car Upkeep", icon: "Car", color: "#fb7185", monthlyBudgetCents: 5000, sortOrder: 8 },
-  { name: "Subscriptions", icon: "TvMinimalPlay", color: "#818cf8", monthlyBudgetCents: 0, sortOrder: 9 },
-  { name: "Required Bills", icon: "House", color: "#2dd4bf", monthlyBudgetCents: 120900, sortOrder: 10 },
+  { name: "One-Time Expenses", icon: "WalletCards", color: "#fb7185", monthlyBudgetCents: 0, sortOrder: 8 },
+  { name: "Bills", icon: "House", color: "#2dd4bf", monthlyBudgetCents: 0, sortOrder: 9 },
 ] as const;
 
 export const SYSTEM_CATEGORIES = [
@@ -93,7 +91,6 @@ export const REGULAR_MONTHLY_BUDGETS = [
   { name: "Groceries", budgetCents: 20000 },
   { name: "Fun & Social", aliases: ["Fun & Going Out"], budgetCents: 7500 },
   { name: "Shopping", budgetCents: 2500 },
-  { name: "Subscriptions", budgetCents: 3500 },
 ] as const;
 
 export const PAYCHECK_TARGETS = [
@@ -110,6 +107,5 @@ export const SAVINGS_FLOOR_CENTS = 10000;
 export const DISCOVER_CREDIT_LIMIT_CENTS = 20000;
 
 export const DEFAULT_SINKING_FUNDS = [
-  { name: "Car Upkeep", monthlyContributionCents: 7500, icon: "Car", color: "#fb7185", sortOrder: 1 },
   { name: "Annual / Unexpected", monthlyContributionCents: 3500, icon: "Shield", color: "#f59e0b", sortOrder: 2 },
 ] as const;

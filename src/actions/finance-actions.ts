@@ -39,7 +39,6 @@ export async function connectSimpleFinAction(_state: FinanceActionState, formDat
 export async function syncSimpleFinAction(_state: FinanceActionState): Promise<FinanceActionState> {
   void _state;
   try {
-    await requireSettingsAuthorization();
     const result = await syncSimpleFin();
     revalidatePath("/finance"); revalidatePath("/finance/settings");
     return { status: "success", message: `${result.added} new, ${result.updated} updated, ${result.review} needing review.` };
@@ -74,7 +73,7 @@ export async function categorizeTransactionAction(formData: FormData) {
     ? await prisma.category.findFirst({ where: { id: safeCategoryId, userId: user.id, isArchived: false }, select: { id: true, name: true } })
     : null;
   if (safeCategoryId && !category) throw new Error("Invalid category.");
-  const markRecurring = formData.get("markRecurring") === "on" || category?.name === "Subscriptions";
+  const markRecurring = formData.get("markRecurring") === "on" || category?.name === "Bills";
   const safeFrequency = typeof frequency === "string" && allowedFrequencies.includes(frequency as typeof allowedFrequencies[number]) ? frequency as typeof allowedFrequencies[number] : "MONTHLY";
   await prisma.transaction.update({ where: { id: transaction.id }, data: { categoryId: safeCategoryId, transactionKind: kind as typeof allowedKinds[number], reviewStatus: "USER_CONFIRMED" } });
   if (formData.get("saveRule") === "on" || markRecurring) await prisma.transactionRule.create({ data: { userId: user.id, matchText: transaction.normalizedDescription, matchType: "EXACT", normalizedMerchant: transaction.merchantName, categoryId: safeCategoryId, transactionKind: kind as typeof allowedKinds[number], priority: 175 } });
@@ -125,7 +124,7 @@ export async function deleteRecurringItemAction(formData: FormData) {
   await prisma.recurringExpense.deleteMany({ where: { id, userId: user.id } });
   if (item?.categoryId) {
     const category = await prisma.category.findFirst({ where: { id: item.categoryId, userId: user.id }, select: { id: true, name: true } });
-    if (category?.name === "Subscriptions") {
+    if (category?.name === "Bills") {
       const total = await prisma.recurringExpense.aggregate({ where: { userId: user.id, categoryId: category.id, isActive: true }, _sum: { amountCents: true } });
       await prisma.category.update({ where: { id: category.id }, data: { monthlyBudgetCents: total._sum.amountCents ?? 0 } });
     }

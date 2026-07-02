@@ -44,34 +44,40 @@ async function importAccounts(userId: string, accounts: SimpleFinAccount[]) {
     const existingTransactions = providerTransactionIds.length
       ? await prisma.transaction.findMany({
           where: { accountId: account.id, providerTransactionId: { in: providerTransactionIds } },
-          select: { id: true, providerTransactionId: true },
+          select: { id: true, providerTransactionId: true, reviewStatus: true },
         })
       : [];
     const existingTransactionByProviderId = new Map(
       existingTransactions
         .filter((transaction) => transaction.providerTransactionId)
-        .map((transaction) => [transaction.providerTransactionId as string, transaction.id])
+        .map((transaction) => [transaction.providerTransactionId as string, transaction])
     );
 
     for (const sourceTransaction of sourceAccount.transactions) {
       const classification = classifyTransaction({ description: sourceTransaction.description, amountCents: sourceTransaction.amountCents, accountType: account.accountType, providerCategory: sourceTransaction.category, rules, categoryIdByName });
-      const data = {
+      const sourceData = {
         postedAt: sourceTransaction.postedAt,
         transactedAt: sourceTransaction.transactedAt,
         amountCents: sourceTransaction.amountCents,
         description: sourceTransaction.description,
-        merchantName: classification.merchantName,
-        normalizedDescription: classification.normalized,
         rawCategory: sourceTransaction.category,
-        transactionKind: classification.kind,
-        categoryId: classification.categoryId,
         isPending: sourceTransaction.pending,
-        reviewStatus: classification.reviewStatus,
         rawData: sourceTransaction.extra as Prisma.InputJsonValue | undefined,
       };
-      const existingId = existingTransactionByProviderId.get(sourceTransaction.id);
-      if (existingId) {
-        await prisma.transaction.update({ where: { id: existingId }, data });
+      const classificationData = {
+        merchantName: classification.merchantName,
+        normalizedDescription: classification.normalized,
+        transactionKind: classification.kind,
+        categoryId: classification.categoryId,
+        reviewStatus: classification.reviewStatus,
+      };
+      const data = { ...sourceData, ...classificationData };
+      const existing = existingTransactionByProviderId.get(sourceTransaction.id);
+      if (existing) {
+        await prisma.transaction.update({
+          where: { id: existing.id },
+          data: existing.reviewStatus === "USER_CONFIRMED" ? sourceData : data,
+        });
         updated++;
       } else {
         const csvMatch = await prisma.transaction.findFirst({
@@ -84,7 +90,13 @@ async function importAccounts(userId: string, accounts: SimpleFinAccount[]) {
           orderBy: { postedAt: "desc" },
         });
         if (possiblePending) {
-          await prisma.transaction.update({ where: { id: possiblePending.id }, data: { ...data, providerTransactionId: sourceTransaction.id } });
+          await prisma.transaction.update({
+            where: { id: possiblePending.id },
+            data: {
+              ...(possiblePending.reviewStatus === "USER_CONFIRMED" ? sourceData : data),
+              providerTransactionId: sourceTransaction.id,
+            },
+          });
           updated++;
         } else {
           await prisma.transaction.create({ data: { userId, accountId: account.id, providerTransactionId: sourceTransaction.id, importSource: "SIMPLEFIN", ...data } });

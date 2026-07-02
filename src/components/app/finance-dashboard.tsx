@@ -48,11 +48,11 @@ export function FinanceDashboard({ data }: { data: Dashboard }) {
       <header className="flex flex-wrap items-center justify-between gap-3 py-1">
         <div className="flex min-w-0 items-center gap-3">
           <h1 className="truncate text-[clamp(1.9rem,2.5vw,2.45rem)] font-semibold leading-none tracking-normal">{data.monthLabel}</h1>
-          <MonthSwitcher month={data.month} />
+          <MonthSwitcher monthKey={data.monthKey} />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="hidden text-xs text-[color:var(--muted-foreground)] md:inline">{data.connection?.lastSuccessfulSyncAt ? `Synced ${data.connection.lastSuccessfulSyncAt.toLocaleString()}` : "SimpleFIN not synced"}</span>
-          <SyncNowButton connected={Boolean(data.connection)} />
+          <SyncNowButton connected={Boolean(data.connection)} lastSyncedAt={data.connection?.lastSuccessfulSyncAt ?? null} />
           <Button asChild variant="outline" size="sm" className="rounded-full">
             <Link href="/finance/settings"><Settings2 className="size-4" />Settings</Link>
           </Button>
@@ -190,11 +190,13 @@ function CategoryRow({ category, color, onSelect, transactionPane, showPaycheckC
         </button>
       </td>
       <td className="px-2 py-2 font-mono">{formatCurrency(category.spentCents)} <span className={percentTone(category.spentCents, category.budgetCents)}>{category.percent}%</span></td>
-      <td className="px-2 py-2 font-mono">{formatCurrency(category.budgetCents)}</td>
-      {showPaycheckColumns && category.isUncategorized ? (
+        <td className="px-2 py-2 font-mono">{category.isOneTime ? "As needed" : formatCurrency(category.budgetCents)}</td>
+      {showPaycheckColumns && (category.isUncategorized || category.isOneTime) ? (
         <td className="border-l border-dashed px-5 py-2 text-sm text-[color:var(--muted-foreground)]" colSpan={4}>
           <button type="button" onClick={onSelect} className="text-left hover:text-[color:var(--success)]">
-            {category.transactions.length
+            {category.isOneTime
+              ? `${category.transactions.length} one-time expense${category.transactions.length === 1 ? "" : "s"} this month`
+              : category.transactions.length
               ? `${category.transactions.length} transaction${category.transactions.length === 1 ? "" : "s"} to categorize`
               : "No uncategorized transactions"}
           </button>
@@ -278,7 +280,7 @@ function TransactionCategoryForm({ transaction, categoryOptions }: { transaction
         </SelectTrigger>
         <SelectContent>
           {categoryOptions.map((option) => (
-            <SelectItem key={option.id} value={option.id}>{option.isRecurring ? "Recurring" : displayCategory(option.name)}</SelectItem>
+            <SelectItem key={option.id} value={option.id}>{displayCategory(option.name)}</SelectItem>
           ))}
         </SelectContent>
       </Select>
