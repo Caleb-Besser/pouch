@@ -179,10 +179,49 @@ export async function getFinanceDashboard(monthInput?: string) {
     isUncategorized: false,
     isOneTime: true,
   };
+  const carCategory = categories.find((category) => category.name === "Car");
+  const carTransactions = carCategory
+    ? posted
+        .filter((transaction) => transaction.categoryId === carCategory.id && (transaction.transactionKind === "EXPENSE" || transaction.transactionKind === "REFUND"))
+        .map(transactionRow)
+    : [];
+  const carSpentCents = carTransactions.reduce((sum, transaction) => sum + (transaction.transactionKind === "REFUND" ? -Math.max(transaction.amountCents, 0) : Math.abs(Math.min(transaction.amountCents, 0))), 0);
+  const carExpenseCategory = {
+    id: carCategory?.id ?? "car",
+    name: "Car",
+    icon: carCategory?.icon ?? "Car",
+    color: carCategory?.color ?? "#22d3ee",
+    spentCents: carSpentCents,
+    budgetCents: 0,
+    leftCents: 0,
+    percent: 0,
+    paycheckSpentCents: 0,
+    paycheckBudgetCents: 0,
+    paycheckBaseBudgetCents: 0,
+    paycheckCarryoverCents: 0,
+    paycheckLeftCents: 0,
+    paycheckPercent: 0,
+    status: "As needed",
+    transactions: carTransactions,
+    isUncategorized: false,
+    isOneTime: true,
+  };
+  const isOutgoingZelle = (transaction: typeof posted[number]) =>
+    transaction.amountCents < 0 && /\bZELLE (PAYMENT|TRANSFER)\b/.test(transaction.normalizedDescription);
   const uncategorizedTransactions = posted
     .filter((transaction) =>
-      (transaction.transactionKind === "EXPENSE" || transaction.transactionKind === "UNCATEGORIZED" || transaction.transactionKind === "REFUND") &&
-      (transaction.transactionKind === "UNCATEGORIZED" || !transaction.categoryId || transaction.category?.systemKey === SYSTEM_CATEGORY_KEY.UNCATEGORIZED)
+      (
+        transaction.transactionKind === "EXPENSE" ||
+        transaction.transactionKind === "UNCATEGORIZED" ||
+        transaction.transactionKind === "REFUND" ||
+        (transaction.transactionKind === "TRANSFER" && isOutgoingZelle(transaction))
+      ) &&
+      (
+        transaction.transactionKind === "UNCATEGORIZED" ||
+        !transaction.categoryId ||
+        transaction.category?.systemKey === SYSTEM_CATEGORY_KEY.UNCATEGORIZED ||
+        (isOutgoingZelle(transaction) && transaction.category?.systemKey === SYSTEM_CATEGORY_KEY.TRANSFERS)
+      )
     )
     .map(transactionRow);
   const uncategorizedSpentCents = uncategorizedTransactions.reduce((sum, transaction) => sum + Math.abs(Math.min(transaction.amountCents, 0)), 0);
@@ -206,7 +245,7 @@ export async function getFinanceDashboard(monthInput?: string) {
     isUncategorized: true,
     isOneTime: false,
   };
-  const categoryRows = [...categoryBudgets, oneTimeExpenseCategory, uncategorizedCategory];
+  const categoryRows = [...categoryBudgets, carExpenseCategory, oneTimeExpenseCategory, uncategorizedCategory];
   const paycheckCategories = PAYCHECK_TARGETS.map((target) => {
     if (target.name === "Savings") {
       const spentCents = Math.min(target.targetCents, savingsAddedCents);

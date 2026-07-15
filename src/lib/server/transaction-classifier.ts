@@ -89,6 +89,18 @@ export function classifyTransaction(input: {
     return { normalized, merchantName: rule.normalizedMerchant ?? normalized, kind: rule.transactionKind, categoryId: rule.categoryId, reviewStatus: "AUTO_CATEGORIZED" as const };
   }
 
+  // Person-to-person payments are purchases unless a more specific user rule matched above.
+  // Keep incoming Zelle activity as money movement, but surface outgoing payments for categorization.
+  if (input.amountCents < 0 && /\bZELLE (PAYMENT|TRANSFER)\b/.test(normalized)) {
+    return {
+      normalized,
+      merchantName: normalized,
+      kind: "EXPENSE" as const,
+      categoryId: null,
+      reviewStatus: "NEEDS_REVIEW" as const,
+    };
+  }
+
   if (/OPENAI|GOOGLE YOUTUBE|GOOGLE CRUNCHYROLL|GOOGLE ONE/.test(normalized)) {
     return {
       normalized,

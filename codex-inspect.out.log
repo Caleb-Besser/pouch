@@ -1,0 +1,12 @@
+▲ Next.js 16.2.0 (webpack)
+- Local:         http://localhost:3000
+- Network:       http://10.0.20.182:3000
+- Environments: .env.local, .env
+✓ Ready in 7.4s
+
+○ Compiling /finance ...
+ GET /finance 200 in 19.4s (next.js: 12.3s, application-code: 7.1s)
+ POST /finance 200 in 11.4s (next.js: 19ms, application-code: 11.4s)
+  └─ ƒ syncSimpleFinAction({"status":"idle"}) in 10927ms ..//src/actions/finance-actions.ts
+ GET /finance 200 in 530ms (next.js: 10ms, application-code: 520ms)
+[?25h

@@ -13,7 +13,7 @@ declare global {
   var budgetWorkspaceVersion: string | undefined;
 }
 
-const BUDGET_WORKSPACE_VERSION = "2026-07-bills-and-one-time-expenses";
+const BUDGET_WORKSPACE_VERSION = "2026-07-car-category-and-zelle-review";
 
 export async function ensureDefaultUser() {
   return prisma.user.upsert({

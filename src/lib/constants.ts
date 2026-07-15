@@ -24,6 +24,7 @@ export const DEFAULT_USER_CATEGORIES = [
   { name: "Gas", icon: "Fuel", color: "#38bdf8", monthlyBudgetCents: 18000, sortOrder: 4 },
   { name: "Groceries", icon: "WalletCards", color: "#34d399", monthlyBudgetCents: 7500, sortOrder: 5 },
   { name: "Shopping", icon: "Shirt", color: "#60a5fa", monthlyBudgetCents: 7500, sortOrder: 6 },
+  { name: "Car", icon: "Car", color: "#22d3ee", monthlyBudgetCents: 0, sortOrder: 7 },
   { name: "One-Time Expenses", icon: "WalletCards", color: "#fb7185", monthlyBudgetCents: 0, sortOrder: 8 },
   { name: "Bills", icon: "House", color: "#2dd4bf", monthlyBudgetCents: 0, sortOrder: 9 },
 ] as const;

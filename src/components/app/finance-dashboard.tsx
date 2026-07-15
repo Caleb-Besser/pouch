@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { endOfMonth, format, setDate } from "date-fns";
 import type { LucideIcon } from "lucide-react";
-import { ArrowLeft, CalendarDays, Check, CircleDollarSign, CreditCard, Landmark, PiggyBank, Settings2, WalletCards } from "lucide-react";
-import { useState } from "react";
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, CalendarDays, Check, CircleDollarSign, CreditCard, Landmark, PiggyBank, Settings2, WalletCards } from "lucide-react";
+import { useMemo, useState } from "react";
 import { categorizeTransactionAction } from "@/actions/finance-actions";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency } from "@/lib/finance";
 import type { getFinanceDashboard } from "@/lib/finance-dashboard";
@@ -19,12 +18,20 @@ import { SyncNowButton } from "./sync-now-button";
 type Dashboard = AwaitedReturn<typeof getFinanceDashboard>;
 type Category = Dashboard["categories"][number];
 type RecurringCadence = "MONTHLY" | "WEEKLY" | "YEARLY";
+type RecurringSortKey = "name" | "type" | "amount" | "due" | "status";
+type SortDirection = "asc" | "desc";
 
 const chartColors = ["#7c3aed", "#f59e0b", "#3b82f6", "#34d399", "#f472b6", "#2dd4bf", "#8b5cf6"];
 
 export function FinanceDashboard({ data }: { data: Dashboard }) {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-  const unpaidTotal = data.recurringPayments.filter((item) => !item.paid).reduce((sum, item) => sum + item.amountCents, 0);
+  const [recurringSort, setRecurringSort] = useState<{ key: RecurringSortKey; direction: SortDirection }>({ key: "due", direction: "asc" });
+  const recurringTotal = data.recurringPayments.reduce((sum, item) => sum + item.amountCents, 0);
+  const recurringPaid = data.recurringPayments.filter((item) => item.paid).reduce((sum, item) => sum + item.amountCents, 0);
+  const sortedRecurringPayments = useMemo(
+    () => [...data.recurringPayments].sort((a, b) => compareRecurringPayments(a, b, recurringSort.key, recurringSort.direction)),
+    [data.recurringPayments, recurringSort]
+  );
   const categoryMonthSpent = data.categories.reduce((sum, category) => sum + category.spentCents, 0);
   const totalBudget = data.categories.reduce((sum, category) => sum + category.budgetCents, 0);
   const totalPaycheckBudget = data.categories.reduce((sum, category) => sum + category.paycheckBudgetCents, 0);
@@ -42,6 +49,9 @@ export function FinanceDashboard({ data }: { data: Dashboard }) {
   const selectedCategoryTotal = selectedCategory
     ? selectedCategory.transactions.reduce((sum, transaction) => sum + Math.abs(transaction.amountCents), 0)
     : 0;
+  const toggleRecurringSort = (key: RecurringSortKey) => {
+    setRecurringSort((current) => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
+  };
 
   return (
     <main className="mx-auto flex w-full max-w-[1880px] flex-col gap-2.5 px-4 py-3 sm:px-5 lg:px-7">
@@ -59,13 +69,31 @@ export function FinanceDashboard({ data }: { data: Dashboard }) {
         </div>
       </header>
 
-      <section className="dashboard-panel overflow-hidden">
+      <section className="grid gap-2.5 min-[1400px]:grid-cols-[minmax(0,1fr)_300px]">
+      <section className="dashboard-panel min-w-0 overflow-hidden">
         <PanelTitle icon={CircleDollarSign} title="Categories" />
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] table-fixed text-sm">
+        <div className="md:hidden">
+          {selectedCategory ? (
+            <MobileCategoryTransactions category={selectedCategory} categoryOptions={data.categoryOptions} onBack={() => setSelectedCategoryId(null)} />
+          ) : (
+            <>
+              <div className="divide-y">
+                {data.categories.map((category, index) => (
+                  <MobileCategoryCard key={category.id} category={category} color={chartColors[index % chartColors.length]} onSelect={() => setSelectedCategoryId(category.id)} />
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-3 border-t bg-[color:var(--card-muted)]/35 p-4 text-sm">
+                <MobileMetric label="Monthly spent" value={formatCurrency(categoryMonthSpent)} detail={`${percent(categoryMonthSpent, totalBudget)}% of ${formatCurrency(totalBudget)}`} />
+                <MobileMetric label="Paycheck spent" value={formatCurrency(totalPaycheckSpent)} detail={`${formatCurrency(totalPaycheckLeft)} remaining`} tone={totalPaycheckLeft < 0 ? "danger" : "success"} />
+              </div>
+            </>
+          )}
+        </div>
+        <div className="hidden overflow-hidden md:block">
+          <table className="w-full table-fixed text-sm">
             <thead className="border-y bg-[color:var(--card-muted)]/55 text-left text-xs text-[color:var(--muted-foreground)]">
               <tr>
-                <th className="w-[21%] px-6 py-3 font-medium text-[color:var(--foreground)]">Category</th>
+                <th className="w-[20%] px-4 py-3 font-medium text-[color:var(--foreground)] min-[1500px]:px-6">Category</th>
                 <th className="w-[12%] px-2 py-3 font-medium">Spent</th>
                 <th className="w-[11%] px-2 py-3 font-medium">Budget</th>
                 {selectedCategory ? (
@@ -84,9 +112,9 @@ export function FinanceDashboard({ data }: { data: Dashboard }) {
                   </th>
                 ) : (
                   <>
-                    <th className="w-[15%] border-l border-dashed px-5 py-3 font-medium">Spent</th>
+                    <th className="w-[14%] border-l border-dashed px-4 py-3 font-medium">Spent</th>
                     <th className="w-[14%] px-2 py-3 font-medium">Paycheck Budget</th>
-                    <th className="w-[10%] px-2 py-3 font-medium">Remaining</th>
+                    <th className="w-[12%] px-2 py-3 font-medium">Remaining</th>
                     <th className="w-[17%] px-2 py-3 font-medium">Status</th>
                   </>
                 )}
@@ -110,7 +138,7 @@ export function FinanceDashboard({ data }: { data: Dashboard }) {
                 />
               ))}
               <tr className="bg-[color:var(--card-muted)]/35 text-sm font-semibold">
-                <td className="px-6 py-3 uppercase">Total</td>
+                <td className="px-4 py-3 uppercase min-[1500px]:px-6">Total</td>
                 <td className="px-2 py-3 font-mono">{formatCurrency(categoryMonthSpent)} <span className={percentTone(categoryMonthSpent, totalBudget)}>{percent(categoryMonthSpent, totalBudget)}%</span></td>
                 <td className="px-2 py-3 font-mono">{formatCurrency(totalBudget)}</td>
                 {!selectedCategory ? (
@@ -127,28 +155,49 @@ export function FinanceDashboard({ data }: { data: Dashboard }) {
         </div>
       </section>
 
-      <section className="dashboard-panel overflow-hidden">
+      <section className="dashboard-panel min-w-0 overflow-hidden">
         <PanelTitle icon={WalletCards} title="Account Balances" />
-        <div className="grid gap-3 p-3 lg:grid-cols-3">
+        <div className="grid gap-3 p-3">
           <BalanceCard icon={PiggyBank} label="Savings" amount={savings} detail="Available" tone="success" trend="savings" />
           <BalanceCard icon={Landmark} label="Checking" amount={checking} detail="Available" tone="cyan" trend="checking" />
           <BalanceCard icon={CreditCard} label="Credit Card" amount={-Math.abs(creditCard)} detail="Balance" secondary={`${formatCurrency(data.discoverAvailableCreditCents)} available credit`} tone="violet" trend="flat" />
         </div>
       </section>
+      </section>
 
       <section className="grid gap-3 xl:grid-cols-[1fr_1fr]">
         <section className="dashboard-panel overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
+          <div className="flex flex-col gap-2 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <PanelTitleBare icon={CalendarDays} title="Recurring Payments" />
-            <div className="text-right text-sm"><span className="text-[color:var(--muted-foreground)]">Unpaid</span><span className="ml-3 font-mono font-semibold text-[color:var(--danger)]">{formatCurrency(unpaidTotal)}</span></div>
+            <div className="text-sm sm:text-right"><span className="text-[color:var(--muted-foreground)]">Amount paid</span><span className="ml-2 font-mono font-semibold text-[color:var(--success)]">{formatCurrency(recurringPaid)}</span><span className="font-mono text-[color:var(--muted-foreground)]"> / {formatCurrency(recurringTotal)}</span></div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="border-b bg-[color:var(--card-muted)]/35 p-3 md:hidden">
+            <p className="mb-2 text-xs font-medium uppercase text-[color:var(--muted-foreground)]">Sort by</p>
+            <div className="grid grid-cols-3 gap-2">
+              <MobileSortButton label="Item" sortKey="name" activeSort={recurringSort} onSort={toggleRecurringSort} />
+              <MobileSortButton label="Type" sortKey="type" activeSort={recurringSort} onSort={toggleRecurringSort} />
+              <MobileSortButton label="Amount" sortKey="amount" activeSort={recurringSort} onSort={toggleRecurringSort} />
+              <MobileSortButton label="Due" sortKey="due" activeSort={recurringSort} onSort={toggleRecurringSort} />
+              <MobileSortButton label="Status" sortKey="status" activeSort={recurringSort} onSort={toggleRecurringSort} />
+            </div>
+          </div>
+          <div className="divide-y md:hidden">
+            {sortedRecurringPayments.map((item) => <MobileRecurringCard key={item.key} item={item} month={data.month} />)}
+            {!sortedRecurringPayments.length ? <p className="px-5 py-8 text-center text-sm text-[color:var(--muted-foreground)]">No recurring payments configured.</p> : null}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-full table-fixed text-sm">
               <thead className="border-b bg-[color:var(--card-muted)]/45 text-left text-xs text-[color:var(--muted-foreground)]">
-                <tr><th className="w-[34%] px-5 py-2 font-medium">Item</th><th className="w-[18%] px-2 py-2 font-medium">Type</th><th className="w-[16%] px-2 py-2 font-medium">Amount</th><th className="w-[17%] px-2 py-2 font-medium">Due</th><th className="w-[15%] px-2 py-2 font-medium">Status</th></tr>
+                <tr>
+                  <SortableHeader className="w-[34%] px-5" label="Item" sortKey="name" activeSort={recurringSort} onSort={toggleRecurringSort} />
+                  <SortableHeader className="w-[18%] px-2" label="Type" sortKey="type" activeSort={recurringSort} onSort={toggleRecurringSort} />
+                  <SortableHeader className="w-[16%] px-2" label="Amount" sortKey="amount" activeSort={recurringSort} onSort={toggleRecurringSort} />
+                  <SortableHeader className="w-[17%] px-2" label="Due" sortKey="due" activeSort={recurringSort} onSort={toggleRecurringSort} />
+                  <SortableHeader className="w-[15%] px-2" label="Status" sortKey="status" activeSort={recurringSort} onSort={toggleRecurringSort} />
+                </tr>
               </thead>
               <tbody>
-                {data.recurringPayments.map((item) => <RecurringRow key={item.key} item={item} month={data.month} />)}
+                {sortedRecurringPayments.map((item) => <RecurringRow key={item.key} item={item} month={data.month} />)}
                 {!data.recurringPayments.length ? <tr><td className="px-5 py-8 text-center text-[color:var(--muted-foreground)]" colSpan={5}>No recurring payments configured.</td></tr> : null}
               </tbody>
             </table>
@@ -183,7 +232,7 @@ function CategoryRow({ category, color, onSelect, transactionPane, showPaycheckC
   const tone = statusTone(category.status);
   return (
     <tr className="border-b transition-colors hover:bg-[color:var(--card-muted)]/30 last:border-b-0">
-      <td className="px-6 py-2">
+      <td className="px-4 py-2 min-[1500px]:px-6">
         <button type="button" onClick={onSelect} className="flex min-w-0 items-center gap-3 text-left hover:text-[color:var(--success)]">
           <CategoryIcon icon={category.icon} color={category.color ?? color} className="size-8 shrink-0 rounded-md [&_svg]:size-4" />
           <strong className="truncate font-medium">{displayCategory(category.name)}</strong>
@@ -195,7 +244,7 @@ function CategoryRow({ category, color, onSelect, transactionPane, showPaycheckC
         <td className="border-l border-dashed px-5 py-2 text-sm text-[color:var(--muted-foreground)]" colSpan={4}>
           <button type="button" onClick={onSelect} className="text-left hover:text-[color:var(--success)]">
             {category.isOneTime
-              ? `${category.transactions.length} one-time expense${category.transactions.length === 1 ? "" : "s"} this month`
+              ? `${category.transactions.length} ${category.name === "Car" ? "car" : "one-time"} expense${category.transactions.length === 1 ? "" : "s"} this month`
               : category.transactions.length
               ? `${category.transactions.length} transaction${category.transactions.length === 1 ? "" : "s"} to categorize`
               : "No uncategorized transactions"}
@@ -214,10 +263,9 @@ function CategoryRow({ category, color, onSelect, transactionPane, showPaycheckC
           </td>
           <td className={over ? "px-2 py-2 font-mono text-[color:var(--danger)]" : "px-2 py-2 font-mono text-[color:var(--success)]"}>{formatCurrency(category.paycheckLeftCents)}</td>
           <td className="px-2 py-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className={`w-10 shrink-0 text-right font-mono ${tone.text}`}>{category.paycheckPercent}%</span>
-              <Progress value={Math.min(category.paycheckPercent, 100)} className="h-1.5 min-w-16" indicatorClassName={tone.bar} />
-              <span className={`hidden shrink-0 rounded px-2 py-1 text-xs font-medium min-[1400px]:inline ${tone.badge}`}>{category.status}</span>
+            <div className="flex min-w-0 items-center justify-between gap-1.5">
+              <span className={`shrink-0 font-mono ${tone.text}`}>{category.paycheckPercent}%</span>
+              <span className={`min-w-0 whitespace-nowrap rounded px-2 py-1 text-xs font-medium ${tone.badge}`}>{category.status}</span>
             </div>
           </td>
         </>
@@ -225,6 +273,73 @@ function CategoryRow({ category, color, onSelect, transactionPane, showPaycheckC
         transactionPane
       )}
     </tr>
+  );
+}
+
+function MobileCategoryCard({ category, color, onSelect }: { category: Category; color: string; onSelect: () => void }) {
+  const tone = statusTone(category.status);
+  const isFlexible = category.isOneTime || category.isUncategorized;
+  return (
+    <button type="button" onClick={onSelect} className="block w-full p-4 text-left transition-colors hover:bg-[color:var(--card-muted)]/35">
+      <div className="flex items-start gap-3">
+        <CategoryIcon icon={category.icon} color={category.color ?? color} className="size-10 shrink-0 rounded-lg [&_svg]:size-5" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <strong className="min-w-0 text-base font-semibold leading-tight">{displayCategory(category.name)}</strong>
+            <span className={`shrink-0 rounded px-2 py-1 text-xs font-medium ${tone.badge}`}>{category.status}</span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+            <MobileMetric label="Monthly spent" value={formatCurrency(category.spentCents)} detail={category.isOneTime ? undefined : `${category.percent}% used`} />
+            <MobileMetric label="Monthly budget" value={category.isOneTime ? "As needed" : formatCurrency(category.budgetCents)} />
+            {isFlexible ? (
+              <p className="col-span-2 text-sm text-[color:var(--muted-foreground)]">
+                {category.isUncategorized
+                  ? category.transactions.length ? `${category.transactions.length} transaction${category.transactions.length === 1 ? "" : "s"} to categorize` : "No uncategorized transactions"
+                  : `${category.transactions.length} ${category.name === "Car" ? "car" : "one-time"} expense${category.transactions.length === 1 ? "" : "s"} this month`}
+              </p>
+            ) : (
+              <>
+                <MobileMetric label="Paycheck spent" value={formatCurrency(category.paycheckSpentCents)} detail={`${category.paycheckPercent}% of ${formatCurrency(category.paycheckBudgetCents)}`} />
+                <MobileMetric label="Remaining" value={formatCurrency(category.paycheckLeftCents)} tone={category.paycheckLeftCents < 0 ? "danger" : "success"} detail={category.paycheckCarryoverCents !== 0 ? `${formatSignedCurrency(category.paycheckCarryoverCents)} carryover` : undefined} />
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function MobileMetric({ label, value, detail, tone }: { label: string; value: string; detail?: string; tone?: "success" | "danger" }) {
+  const valueTone = tone === "danger" ? "text-[color:var(--danger)]" : tone === "success" ? "text-[color:var(--success)]" : "text-[color:var(--foreground)]";
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-[color:var(--muted-foreground)]">{label}</p>
+      <p className={`mt-0.5 font-mono text-sm font-semibold ${valueTone}`}>{value}</p>
+      {detail ? <p className="mt-0.5 text-xs text-[color:var(--muted-foreground)]">{detail}</p> : null}
+    </div>
+  );
+}
+
+function MobileCategoryTransactions({ category, categoryOptions, onBack }: { category: Category; categoryOptions: Dashboard["categoryOptions"]; onBack: () => void }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3 border-b p-4">
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{category.isUncategorized ? "Choose categories" : `${displayCategory(category.name)} transactions`}</p>
+          <p className="font-mono text-sm text-[color:var(--muted-foreground)]">{formatCurrency(category.transactions.reduce((sum, transaction) => sum + Math.abs(transaction.amountCents), 0))}</p>
+        </div>
+        <Button type="button" variant="ghost" size="sm" className="shrink-0 rounded-full" onClick={onBack}><ArrowLeft className="size-4" />Back</Button>
+      </div>
+      {category.transactions.length ? category.transactions.map((transaction) => (
+        <TransactionCategoryForm key={`mobile-${transaction.id}-${transaction.categoryId ?? "uncategorized"}-${transaction.recurringFrequency ?? "once"}`} transaction={transaction} categoryOptions={categoryOptions} />
+      )) : (
+        <div className="px-5 py-10 text-center text-sm text-[color:var(--muted-foreground)]">
+          <p className="font-medium text-[color:var(--foreground)]">No transactions yet</p>
+          <p className="mt-1">Nothing in this category for the selected month.</p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -262,7 +377,7 @@ function TransactionCategoryForm({ transaction, categoryOptions }: { transaction
   const isDirty = categoryId !== initialCategoryId || (isRecurringCategory && recurringFrequency !== initialRecurringFrequency);
 
   return (
-    <form action={categorizeTransactionAction} className="grid grid-cols-[minmax(0,1fr)_56px_78px_62px] items-center gap-x-2 gap-y-2 border-b px-5 py-2.5 last:border-b-0">
+    <form action={categorizeTransactionAction} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b px-4 py-3 last:border-b-0 md:grid-cols-[minmax(0,1fr)_56px_78px_62px] md:px-5 md:py-2.5">
       <input type="hidden" name="transactionId" value={transaction.id} />
       <input type="hidden" name="transactionKind" value={isRefund ? "REFUND" : "EXPENSE"} />
       {!isRefund && isRecurringCategory ? <input type="hidden" name="markRecurring" value="on" /> : null}
@@ -270,10 +385,10 @@ function TransactionCategoryForm({ transaction, categoryOptions }: { transaction
         <p className="truncate font-medium">{transaction.merchantName || transaction.description}</p>
         <p className="truncate text-xs text-[color:var(--muted-foreground)]">{transaction.accountName}</p>
       </div>
-      <span className="font-mono text-xs text-[color:var(--muted-foreground)]">{format(new Date(transaction.postedAt), "MMM d")}</span>
+      <span className="hidden font-mono text-xs text-[color:var(--muted-foreground)] md:block">{format(new Date(transaction.postedAt), "MMM d")}</span>
       <span className={isRefund ? "text-right font-mono text-[color:var(--success)]" : "text-right font-mono"}>{formatCurrency(Math.abs(transaction.amountCents))}</span>
-      {isDirty ? <Button size="sm" className="h-9">Save</Button> : <span aria-hidden="true" />}
-      <div className="col-span-3 grid min-w-0 grid-cols-[minmax(150px,220px)_minmax(130px,170px)] gap-2">
+      {isDirty ? <Button size="sm" className="col-span-2 h-9 justify-self-end md:col-span-1">Save</Button> : <span className="hidden md:block" aria-hidden="true" />}
+      <div className="col-span-2 grid min-w-0 grid-cols-1 gap-2 md:col-span-3 md:grid-cols-[minmax(150px,220px)_minmax(130px,170px)]">
       <Select name="categoryId" value={categoryId} onValueChange={setCategoryId} required>
         <SelectTrigger className="h-9 rounded-lg px-3 text-xs">
           <SelectValue placeholder="Category" />
@@ -301,7 +416,6 @@ function TransactionCategoryForm({ transaction, categoryOptions }: { transaction
         )}
       </div>
       </div>
-      <span aria-hidden="true" />
     </form>
   );
 }
@@ -310,14 +424,15 @@ function BalanceCard({ icon: Icon, label, amount, detail, secondary, tone, trend
   const toneClass = tone === "success" ? "text-[color:var(--success)] bg-[color:var(--success-soft)]" : tone === "cyan" ? "text-cyan-400 bg-cyan-400/12" : "text-violet-300 bg-violet-400/16";
   const valueClass = amount < 0 ? "text-[color:var(--danger)]" : tone === "cyan" ? "text-cyan-400" : "text-[color:var(--success)]";
   return (
-    <div className="grid min-h-28 grid-cols-[auto_minmax(0,1fr)_120px] items-center gap-4 rounded-xl border bg-[color:var(--card-muted)]/35 px-5 py-4">
-      <span className={`grid size-14 place-items-center rounded-xl ${toneClass}`}><Icon className="size-7" /></span>
+    <div className="grid min-h-24 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-[color:var(--card-muted)]/35 px-4 py-3">
+      <span className={`grid size-11 place-items-center rounded-xl ${toneClass}`}><Icon className="size-5" /></span>
       <div className="min-w-0">
         <p className={`text-xs font-semibold uppercase ${tone === "violet" ? "text-violet-300" : tone === "cyan" ? "text-cyan-400" : "text-[color:var(--success)]"}`}>{label}</p>
-        <p className={`truncate font-mono text-2xl font-semibold ${valueClass}`}>{formatCurrency(amount)}</p>
+        <p className={`truncate font-mono text-xl font-semibold ${valueClass}`}>{formatCurrency(amount)}</p>
         <p className="text-xs text-[color:var(--muted-foreground)]">{detail}</p>
+        {secondary ? <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">{secondary}</p> : null}
       </div>
-      {secondary ? <p className="text-right text-xs text-[color:var(--muted-foreground)]"><b className="block font-mono text-sm text-[color:var(--foreground)]">{secondary.split(" ")[0]}</b>{secondary.replace(secondary.split(" ")[0], "").trim()}</p> : <Sparkline tone={tone} trend={trend} />}
+      {!secondary ? <div className="col-span-2 hidden sm:block min-[1400px]:hidden"><Sparkline tone={tone} trend={trend} /></div> : null}
     </div>
   );
 }
@@ -328,9 +443,64 @@ function Sparkline({ tone, trend }: { tone: "success" | "cyan" | "violet"; trend
   return <svg viewBox="0 0 126 42" className="h-14 w-full" aria-hidden="true"><polyline points={points} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
+function MobileSortButton({ label, sortKey, activeSort, onSort }: { label: string; sortKey: RecurringSortKey; activeSort: { key: RecurringSortKey; direction: SortDirection }; onSort: (key: RecurringSortKey) => void }) {
+  const active = activeSort.key === sortKey;
+  const SortIcon = !active ? ArrowUpDown : activeSort.direction === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <button type="button" onClick={() => onSort(sortKey)} className={active ? "flex h-9 items-center justify-center gap-1 rounded-lg border border-[color:var(--success)]/40 bg-[color:var(--success-soft)] px-2 text-xs font-medium text-[color:var(--success)]" : "flex h-9 items-center justify-center gap-1 rounded-lg border px-2 text-xs text-[color:var(--muted-foreground)]"}>
+      {label}<SortIcon className="size-3.5" />
+    </button>
+  );
+}
+
+function MobileRecurringCard({ item, month }: { item: Dashboard["recurringPayments"][number]; month: Date }) {
+  const dueDate = recurringDueDate(item, month);
+  const cadence = recurringCadence(item.frequency);
+  return (
+    <article className="p-4">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="min-w-0 text-base font-semibold leading-snug">{item.name}</h3>
+        <span className={item.paid ? "inline-flex shrink-0 items-center gap-1 rounded-md bg-[color:var(--success-soft)] px-2.5 py-1 text-xs font-semibold text-[color:var(--success)]" : "inline-flex shrink-0 rounded-md bg-[color:var(--danger-soft)] px-2.5 py-1 text-xs font-semibold text-[color:var(--danger)]"}>{item.paid ? <>Paid <Check className="size-3" /></> : "Unpaid"}</span>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-4">
+        <MobileMetric label="Amount" value={formatCurrency(item.amountCents)} />
+        <MobileMetric label="Due" value={dueDate} />
+        <MobileMetric label="Frequency" value={cadence} />
+        <MobileMetric label="Type" value={item.paymentType} />
+      </div>
+    </article>
+  );
+}
+
+function SortableHeader({ className, label, sortKey, activeSort, onSort }: { className: string; label: string; sortKey: RecurringSortKey; activeSort: { key: RecurringSortKey; direction: SortDirection }; onSort: (key: RecurringSortKey) => void }) {
+  const active = activeSort.key === sortKey;
+  const SortIcon = !active ? ArrowUpDown : activeSort.direction === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th className={`${className} py-2 font-medium`} aria-sort={active ? (activeSort.direction === "asc" ? "ascending" : "descending") : "none"}>
+      <button type="button" className="flex w-full items-center gap-1.5 text-left transition-colors hover:text-[color:var(--foreground)]" onClick={() => onSort(sortKey)}>
+        {label}
+        <SortIcon className={active ? "size-3.5 text-[color:var(--success)]" : "size-3.5 opacity-45"} />
+      </button>
+    </th>
+  );
+}
+
+function compareRecurringPayments(a: Dashboard["recurringPayments"][number], b: Dashboard["recurringPayments"][number], key: RecurringSortKey, direction: SortDirection) {
+  const cadenceLabel = (frequency: string) => frequency === "YEARLY" ? "Yearly" : frequency === "WEEKLY" ? "Weekly" : frequency === "CUSTOM" ? "Custom" : "Monthly";
+  const dueValue = (item: Dashboard["recurringPayments"][number]) => item.nextDueDate?.getTime() ?? item.dueDay ?? Number.MAX_SAFE_INTEGER;
+  let comparison = 0;
+  if (key === "name") comparison = a.name.localeCompare(b.name);
+  if (key === "type") comparison = cadenceLabel(a.frequency).localeCompare(cadenceLabel(b.frequency)) || a.paymentType.localeCompare(b.paymentType);
+  if (key === "amount") comparison = a.amountCents - b.amountCents;
+  if (key === "due") comparison = dueValue(a) - dueValue(b);
+  if (key === "status") comparison = Number(a.paid) - Number(b.paid);
+  const stableComparison = comparison || a.name.localeCompare(b.name);
+  return direction === "asc" ? stableComparison : -stableComparison;
+}
+
 function RecurringRow({ item, month }: { item: Dashboard["recurringPayments"][number]; month: Date }) {
-  const dueDate = item.nextDueDate ? format(item.nextDueDate, "MMM d, yyyy") : item.dueDay ? format(setDate(month, Math.min(item.dueDay, endOfMonth(month).getDate())), "MMM d, yyyy") : "No date";
-  const cadence = item.frequency === "YEARLY" ? "Yearly" : item.frequency === "WEEKLY" ? "Weekly" : "Monthly";
+  const dueDate = recurringDueDate(item, month);
+  const cadence = recurringCadence(item.frequency);
   return (
     <tr className="border-b last:border-b-0">
       <td className="px-5 py-2 font-medium">{item.name}</td>
@@ -340,6 +510,14 @@ function RecurringRow({ item, month }: { item: Dashboard["recurringPayments"][nu
       <td className="px-2 py-2"><span className={item.paid ? "inline-flex items-center gap-1 rounded-md bg-[color:var(--success-soft)] px-3 py-1 text-xs font-semibold text-[color:var(--success)]" : "inline-flex rounded-md bg-[color:var(--danger-soft)] px-3 py-1 text-xs font-semibold text-[color:var(--danger)]"}>{item.paid ? <>Paid <Check className="size-3" /></> : "Unpaid"}</span></td>
     </tr>
   );
+}
+
+function recurringDueDate(item: Dashboard["recurringPayments"][number], month: Date) {
+  return item.nextDueDate ? format(item.nextDueDate, "MMM d, yyyy") : item.dueDay ? format(setDate(month, Math.min(item.dueDay, endOfMonth(month).getDate())), "MMM d, yyyy") : "No date";
+}
+
+function recurringCadence(frequency: string) {
+  return frequency === "YEARLY" ? "Yearly" : frequency === "WEEKLY" ? "Weekly" : frequency === "CUSTOM" ? "Custom" : "Monthly";
 }
 
 function DonutChart({ categories, total }: { categories: Category[]; total: number }) {
