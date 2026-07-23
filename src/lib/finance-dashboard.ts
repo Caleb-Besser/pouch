@@ -124,6 +124,9 @@ export async function getFinanceDashboard(monthInput?: string) {
   const paycheckDates = configuredPaycheckDates(recurringItems, paycheckReference);
   const inferredSchedule = inferredPaycheckSchedule(incomeHistory, paycheckReference);
   const nextPaycheck = paycheckDates[0] ?? inferredSchedule?.next ?? null;
+  const lastPaycheckTransaction = incomeHistory
+    .filter((transaction) => transaction.postedAt <= paycheckReference)
+    .at(-1) ?? null;
   const latestActualPaycheck = posted
     .filter((transaction) => transaction.transactionKind === "INCOME" && transaction.postedAt <= paycheckReference)
     .map((transaction) => startOfDay(transaction.postedAt))
@@ -318,6 +321,9 @@ export async function getFinanceDashboard(monthInput?: string) {
     month, monthKey: getMonthKey(month), monthLabel: getMonthLabel(month), connection,
     cashAvailableCents, savingsBalanceCents, creditCardOwedCents, monthlySpendingCents, savingsAddedCents,
     savingsFloorCents: SAVINGS_FLOOR_CENTS, savingsRemainingCents, actualIncomeCents,
+    lastPaycheck: lastPaycheckTransaction
+      ? { postedAt: lastPaycheckTransaction.postedAt, amountCents: lastPaycheckTransaction.amountCents }
+      : null,
     nextPaycheckDate: paycheckDate, hasPaycheckSchedule: Boolean(paycheckDate), paycheckScheduleSource: paycheckDates[0] ? "configured" as const : inferredSchedule ? "history" as const : "missing" as const, upcomingRequiredCents, safeToSpendCents,
     projectedSurplusCents, hasProjectionData, projectionIsEstimate: isBefore(new Date(), monthEnd),
     discoverCreditLimitCents: DISCOVER_CREDIT_LIMIT_CENTS,

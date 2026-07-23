@@ -162,6 +162,24 @@ export function FinanceDashboard({ data }: { data: Dashboard }) {
           <BalanceCard icon={Landmark} label="Checking" amount={checking} detail="Available" tone="cyan" trend="checking" />
           <BalanceCard icon={CreditCard} label="Credit Card" amount={-Math.abs(creditCard)} detail="Balance" secondary={`${formatCurrency(data.discoverAvailableCreditCents)} available credit`} tone="violet" trend="flat" />
         </div>
+        <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[color:var(--success-soft)] text-[color:var(--success)]">
+              <CircleDollarSign className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Last paycheck</p>
+              <p className="text-xs text-[color:var(--muted-foreground)]">
+                {data.lastPaycheck ? format(data.lastPaycheck.postedAt, "MMM d, yyyy") : "No paycheck synced yet"}
+              </p>
+            </div>
+          </div>
+          {data.lastPaycheck ? (
+            <p className="shrink-0 font-mono text-sm font-semibold text-[color:var(--success)]">
+              {formatCurrency(data.lastPaycheck.amountCents)}
+            </p>
+          ) : null}
+        </div>
       </section>
       </section>
 
