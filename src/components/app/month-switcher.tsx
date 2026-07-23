@@ -15,7 +15,7 @@ function buildMonthHref(monthKey: string, categoryId?: string | null, budgetHalf
   const params = new URLSearchParams({ month: monthKey });
   if (categoryId) params.set("categoryId", categoryId);
   if (budgetHalf) params.set("half", budgetHalf);
-  return `/finance?${params.toString()}`;
+  return `/?${params.toString()}`;
 }
 
 function adjacentMonthKey(monthKey: string, offset: -1 | 1) {

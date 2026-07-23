@@ -149,7 +149,7 @@ export default async function FinanceReportPage({ searchParams }: ReportPageProp
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:justify-self-end">
             <Button asChild variant="outline">
-              <Link href={`/finance?month=${dashboard.monthKey}`}>
+              <Link href={`/?month=${dashboard.monthKey}`}>
                 <ArrowLeft className="size-4" />
                 Back
               </Link>

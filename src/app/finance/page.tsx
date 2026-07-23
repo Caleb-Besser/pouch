@@ -1,18 +1,14 @@
-import { DatabaseStateCard } from "@/components/app/database-state-card";
-import { FinanceDashboard } from "@/components/app/finance-dashboard";
-import { hasDatabaseUrl } from "@/lib/dashboard";
-import { getFinanceDashboard } from "@/lib/finance-dashboard";
-
-export const dynamic = "force-dynamic";
+import { permanentRedirect } from "next/navigation";
 
 type PageProps = { searchParams?: Promise<{ month?: string }> };
 
 export default async function FinancePage({ searchParams }: PageProps) {
-  if (!hasDatabaseUrl()) return <DatabaseStateCard title="Connect a Postgres database" description="Add DATABASE_URL, apply the Prisma migration, and reload the dashboard." />;
-  try {
-    const params = await searchParams;
-    return <FinanceDashboard data={await getFinanceDashboard(params?.month)} />;
-  } catch (error) {
-    return <DatabaseStateCard title="Finance dashboard unavailable" description={error instanceof Error ? error.message : "The dashboard could not be loaded."} />;
+  const params = await searchParams;
+  const nextSearchParams = new URLSearchParams();
+
+  if (params?.month) {
+    nextSearchParams.set("month", params.month);
   }
+
+  permanentRedirect(`/${nextSearchParams.toString() ? `?${nextSearchParams.toString()}` : ""}`);
 }

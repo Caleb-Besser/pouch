@@ -31,7 +31,7 @@ export async function connectSimpleFinAction(_state: FinanceActionState, formDat
     const token = formData.get("setupToken");
     if (typeof token !== "string" || token.trim().length < 20 || token.length > 4096) return { status: "error", message: "Paste a valid SimpleFIN setup token." };
     const result = await connectSimpleFin(token);
-    revalidatePath("/finance"); revalidatePath("/finance/settings");
+    revalidatePath("/"); revalidatePath("/finance/settings");
     return { status: "success", message: `Connected ${result.accountCount} account${result.accountCount === 1 ? "" : "s"}.${result.warning ? ` Warning: ${result.warning}` : ""}` };
   } catch (error) { return { status: "error", message: errorMessage(error) }; }
 }
@@ -40,7 +40,7 @@ export async function syncSimpleFinAction(_state: FinanceActionState): Promise<F
   void _state;
   try {
     const result = await syncSimpleFin();
-    revalidatePath("/finance"); revalidatePath("/finance/settings");
+    revalidatePath("/"); revalidatePath("/finance/settings");
     return { status: "success", message: `${result.added} new, ${result.updated} updated, ${result.review} needing review.` };
   } catch (error) { return { status: "error", message: errorMessage(error) }; }
 }
@@ -54,7 +54,7 @@ export async function updateFinancialAccountAction(formData: FormData) {
   const allowedTypes = ["CHECKING", "SAVINGS", "CREDIT_CARD", "CASH", "OTHER"] as const;
   if (typeof id !== "string" || typeof displayName !== "string" || displayName.trim().length < 1 || displayName.length > 80 || typeof accountType !== "string" || !allowedTypes.includes(accountType as typeof allowedTypes[number])) throw new Error("Invalid account settings.");
   await prisma.financialAccount.updateMany({ where: { id, userId: user.id }, data: { displayName: displayName.trim(), accountType: accountType as typeof allowedTypes[number], includeInDashboard: formData.get("includeInDashboard") === "on" } });
-  revalidatePath("/finance"); revalidatePath("/finance/settings");
+  revalidatePath("/"); revalidatePath("/finance/settings");
 }
 
 export async function categorizeTransactionAction(formData: FormData) {
@@ -97,7 +97,7 @@ export async function categorizeTransactionAction(formData: FormData) {
     if (existing) await prisma.recurringExpense.update({ where: { id: existing.id }, data: recurringData });
     else await prisma.recurringExpense.create({ data: { userId: user.id, ...recurringData } });
   }
-  revalidatePath("/finance");
+  revalidatePath("/");
 }
 
 export async function createRecurringItemAction(formData: FormData) {
@@ -112,7 +112,7 @@ export async function createRecurringItemAction(formData: FormData) {
   const nextDueDate = typeof nextDue === "string" ? new Date(`${nextDue}T12:00:00`) : null;
   if (typeof name !== "string" || !name.trim() || name.length > 80 || amountCents === null || !nextDueDate || Number.isNaN(nextDueDate.getTime()) || typeof kind !== "string" || !allowedKinds.includes(kind as typeof allowedKinds[number])) throw new Error("Invalid recurring item.");
   await prisma.recurringExpense.create({ data: { userId: user.id, name: name.trim(), amountCents, startDate: nextDueDate, nextDueDate, transactionKind: kind as typeof allowedKinds[number], isRequired: formData.get("isRequired") === "on" } });
-  revalidatePath("/finance"); revalidatePath("/finance/settings");
+  revalidatePath("/"); revalidatePath("/finance/settings");
 }
 
 export async function deleteRecurringItemAction(formData: FormData) {
@@ -129,7 +129,7 @@ export async function deleteRecurringItemAction(formData: FormData) {
       await prisma.category.update({ where: { id: category.id }, data: { monthlyBudgetCents: total._sum.amountCents ?? 0 } });
     }
   }
-  revalidatePath("/finance"); revalidatePath("/finance/settings");
+  revalidatePath("/"); revalidatePath("/finance/settings");
 }
 
 export async function deleteTransactionRuleAction(formData: FormData) {
